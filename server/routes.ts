@@ -181,24 +181,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           break;
 
         case 'choose_color':
-          if (client.playerId) {
-            const room = gameManager.getRoomByPlayerId(client.playerId);
-            if (room) {
-              const gameState = gameManager.getGameState(room.id);
-              if (gameState) {
-                const { color } = message.payload;
-                if (!color || !['red', 'blue', 'green', 'yellow'].includes(color)) {
-                  throw new Error("Invalid color");
-                }
-                gameState.currentColor = color as CardColor;
-                
-                broadcastToRoom(gameState.roomId, {
-                  type: 'game_update',
-                  payload: { gameState },
-                });
-              }
-            }
-          }
+          // Color is now sent with play_card message, no need to handle separately
           break;
 
         default:

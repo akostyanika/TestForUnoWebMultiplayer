@@ -88,7 +88,8 @@ export function UnoCard({
   const cardColor = isWild && !card.color ? null : card.color;
 
   return (
-    <motion.div
+    <motion.button
+      type="button"
       initial={false}
       whileHover={!disabled && onClick ? { scale: 1.05, y: -8 } : {}}
       whileTap={!disabled && onClick ? { scale: 0.95 } : {}}
@@ -96,13 +97,16 @@ export function UnoCard({
       transition={{ type: "spring", stiffness: 300, damping: 20 }}
       className={cn(
         sizeClasses[size],
-        "relative rounded-lg cursor-pointer select-none",
-        disabled && "opacity-50 cursor-not-allowed",
-        !disabled && onClick && "hover:shadow-card-hover",
+        "relative rounded-lg select-none border-0 p-0 bg-transparent",
+        disabled && "opacity-50 cursor-not-allowed pointer-events-none",
+        !disabled && onClick && "hover:shadow-card-hover cursor-pointer pointer-events-auto",
+        !onClick && "cursor-default pointer-events-none",
         className
       )}
       onClick={!disabled && onClick ? onClick : undefined}
+      disabled={disabled || !onClick}
       data-testid={`card-${card.id}`}
+      aria-label={`${card.color || 'wild'} ${card.value}`}
     >
       <div
         className={cn(
@@ -152,6 +156,6 @@ export function UnoCard({
           </div>
         )}
       </div>
-    </motion.div>
+    </motion.button>
   );
 }

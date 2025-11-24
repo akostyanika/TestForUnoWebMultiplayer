@@ -91,12 +91,15 @@ export class UnoGameLogic {
       case "skip":
         this.advanceTurn(gameState);
         action = `${gameState.players[gameState.currentPlayerIndex].name} was skipped!`;
-        break;
+        this.advanceTurn(gameState);
+        return action;
 
       case "reverse":
         if (gameState.players.length === 2) {
           this.advanceTurn(gameState);
           action = `${gameState.players[gameState.currentPlayerIndex].name} was skipped!`;
+          this.advanceTurn(gameState);
+          return action;
         } else {
           gameState.direction =
             gameState.direction === "clockwise" ? "counterclockwise" : "clockwise";
