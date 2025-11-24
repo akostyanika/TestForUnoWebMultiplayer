@@ -81,6 +81,17 @@ export default {
           busy: "rgb(239 68 68)",
           offline: "rgb(156 163 175)",
         },
+        uno: {
+          red: "0 85% 55%",
+          blue: "210 85% 55%",
+          green: "120 85% 40%",
+          yellow: "48 100% 50%",
+          wild: "0 0% 15%",
+        },
+      },
+      boxShadow: {
+        card: "0 10px 30px -10px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(0, 0, 0, 0.1)",
+        "card-hover": "0 20px 40px -10px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(0, 0, 0, 0.15)",
       },
       fontFamily: {
         sans: ["var(--font-sans)"],

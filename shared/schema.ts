@@ -1,18 +1,87 @@
-import { sql } from "drizzle-orm";
-import { pgTable, text, varchar } from "drizzle-orm/pg-core";
-import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
-export const users = pgTable("users", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  username: text("username").notNull().unique(),
-  password: text("password").notNull(),
+// Card Types
+export type CardColor = "red" | "blue" | "green" | "yellow";
+export type CardValue = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "skip" | "reverse" | "draw2" | "wild" | "wild_draw4";
+
+export interface Card {
+  id: string;
+  color: CardColor | null; // null for wild cards before color is chosen
+  value: CardValue;
+}
+
+// Player
+export interface Player {
+  id: string;
+  name: string;
+  cards: Card[];
+  hasCalledUno: boolean;
+}
+
+// Game Room
+export interface GameRoom {
+  id: string;
+  name: string;
+  players: Player[];
+  maxPlayers: number;
+  status: "waiting" | "playing" | "finished";
+  hostId: string;
+}
+
+// Game State
+export interface GameState {
+  roomId: string;
+  players: Player[];
+  currentPlayerIndex: number;
+  direction: "clockwise" | "counterclockwise";
+  drawPile: Card[];
+  discardPile: Card[];
+  currentColor: CardColor | null; // The current color in play
+  winner: string | null;
+  lastAction: string | null;
+}
+
+// WebSocket Message Types
+export type WSMessageType =
+  | "join_room"
+  | "leave_room"
+  | "start_game"
+  | "play_card"
+  | "draw_card"
+  | "call_uno"
+  | "choose_color"
+  | "room_update"
+  | "game_update"
+  | "error"
+  | "rooms_list"
+  | "create_room";
+
+export interface WSMessage {
+  type: WSMessageType;
+  payload?: any;
+}
+
+// Zod schemas for validation
+export const playCardSchema = z.object({
+  cardId: z.string(),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
+export const chooseColorSchema = z.object({
+  color: z.enum(["red", "blue", "green", "yellow"]),
 });
 
-export type InsertUser = z.infer<typeof insertUserSchema>;
-export type User = typeof users.$inferSelect;
+export const joinRoomSchema = z.object({
+  roomId: z.string(),
+  playerName: z.string(),
+});
+
+export const createRoomSchema = z.object({
+  roomName: z.string(),
+  playerName: z.string(),
+  maxPlayers: z.number().min(2).max(6).default(4),
+});
+
+export type PlayCard = z.infer<typeof playCardSchema>;
+export type ChooseColor = z.infer<typeof chooseColorSchema>;
+export type JoinRoom = z.infer<typeof joinRoomSchema>;
+export type CreateRoom = z.infer<typeof createRoomSchema>;

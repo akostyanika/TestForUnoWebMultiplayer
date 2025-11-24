@@ -1,15 +1,262 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
-import { storage } from "./storage";
+import { WebSocketServer, WebSocket } from "ws";
+import { WSMessage, CardColor } from "@shared/schema";
+import { GameManager } from "./game-manager";
+
+const gameManager = new GameManager();
+
+interface ClientConnection {
+  ws: WebSocket;
+  playerId: string | null;
+}
+
+const clients: Map<WebSocket, ClientConnection> = new Map();
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // put application routes here
-  // prefix all routes with /api
-
-  // use storage to perform CRUD operations on the storage interface
-  // e.g. storage.insertUser(user) or storage.getUserByUsername(username)
-
   const httpServer = createServer(app);
+  
+  const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
+
+  wss.on('connection', (ws: WebSocket) => {
+    console.log('New WebSocket connection');
+    
+    clients.set(ws, { ws, playerId: null });
+
+    ws.on('message', (data: string) => {
+      try {
+        const message: WSMessage = JSON.parse(data.toString());
+        handleMessage(ws, message);
+      } catch (error) {
+        console.error('Error parsing message:', error);
+        sendError(ws, 'Invalid message format');
+      }
+    });
+
+    ws.on('close', () => {
+      console.log('WebSocket disconnected');
+      const client = clients.get(ws);
+      if (client?.playerId) {
+        gameManager.leaveRoom(client.playerId);
+        broadcastRoomsList();
+      }
+      clients.delete(ws);
+    });
+
+    ws.on('error', (error) => {
+      console.error('WebSocket error:', error);
+    });
+  });
+
+  function handleMessage(ws: WebSocket, message: WSMessage) {
+    const client = clients.get(ws);
+    if (!client) return;
+
+    try {
+      switch (message.type) {
+        case 'rooms_list':
+          sendRoomsList(ws);
+          break;
+
+        case 'create_room':
+          {
+            const { roomName, playerName, maxPlayers } = message.payload;
+            if (!roomName || !playerName) {
+              throw new Error("Room name and player name are required");
+            }
+            if (maxPlayers && (maxPlayers < 2 || maxPlayers > 6)) {
+              throw new Error("Max players must be between 2 and 6");
+            }
+            const { room, playerId } = gameManager.createRoom(roomName.trim(), playerName.trim(), maxPlayers || 4);
+            client.playerId = playerId;
+            
+            sendToClient(ws, {
+              type: 'room_update',
+              payload: { room, playerId },
+            });
+            
+            broadcastRoomsList();
+          }
+          break;
+
+        case 'join_room':
+          {
+            const { roomId, playerName } = message.payload;
+            if (!roomId || !playerName) {
+              throw new Error("Room ID and player name are required");
+            }
+            const result = gameManager.joinRoom(roomId, playerName.trim());
+            
+            if (result) {
+              client.playerId = result.playerId;
+              
+              sendToClient(ws, {
+                type: 'room_update',
+                payload: { room: result.room, playerId: result.playerId },
+              });
+              
+              const gameState = gameManager.getGameState(roomId);
+              if (gameState) {
+                broadcastToRoom(roomId, {
+                  type: 'game_update',
+                  payload: { gameState },
+                });
+              } else {
+                broadcastToRoom(roomId, {
+                  type: 'room_update',
+                  payload: { room: result.room },
+                });
+              }
+              
+              broadcastRoomsList();
+            }
+          }
+          break;
+
+        case 'leave_room':
+          if (client.playerId) {
+            const room = gameManager.getRoomByPlayerId(client.playerId);
+            const roomId = room?.id;
+            
+            gameManager.leaveRoom(client.playerId);
+            client.playerId = null;
+            
+            if (roomId) {
+              const updatedRoom = gameManager.getRoom(roomId);
+              if (updatedRoom) {
+                broadcastToRoom(roomId, {
+                  type: 'room_update',
+                  payload: { room: updatedRoom },
+                });
+              }
+            }
+            
+            broadcastRoomsList();
+          }
+          break;
+
+        case 'play_card':
+          if (client.playerId) {
+            const { cardId, chosenColor } = message.payload;
+            if (!cardId) {
+              throw new Error("Card ID is required");
+            }
+            const gameState = gameManager.playCard(client.playerId, cardId, chosenColor);
+            
+            if (gameState) {
+              broadcastToRoom(gameState.roomId, {
+                type: 'game_update',
+                payload: { gameState },
+              });
+            }
+          }
+          break;
+
+        case 'draw_card':
+          if (client.playerId) {
+            const gameState = gameManager.drawCard(client.playerId);
+            
+            if (gameState) {
+              broadcastToRoom(gameState.roomId, {
+                type: 'game_update',
+                payload: { gameState },
+              });
+            }
+          }
+          break;
+
+        case 'call_uno':
+          if (client.playerId) {
+            const room = gameManager.getRoomByPlayerId(client.playerId);
+            if (room) {
+              const gameState = gameManager.callUno(client.playerId);
+              if (gameState) {
+                broadcastToRoom(gameState.roomId, {
+                  type: 'game_update',
+                  payload: { gameState },
+                });
+              }
+            }
+          }
+          break;
+
+        case 'choose_color':
+          if (client.playerId) {
+            const room = gameManager.getRoomByPlayerId(client.playerId);
+            if (room) {
+              const gameState = gameManager.getGameState(room.id);
+              if (gameState) {
+                const { color } = message.payload;
+                if (!color || !['red', 'blue', 'green', 'yellow'].includes(color)) {
+                  throw new Error("Invalid color");
+                }
+                gameState.currentColor = color as CardColor;
+                
+                broadcastToRoom(gameState.roomId, {
+                  type: 'game_update',
+                  payload: { gameState },
+                });
+              }
+            }
+          }
+          break;
+
+        default:
+          sendError(ws, 'Unknown message type');
+      }
+    } catch (error) {
+      console.error('Error handling message:', error);
+      sendError(ws, error instanceof Error ? error.message : 'An error occurred');
+    }
+  }
+
+  function sendToClient(ws: WebSocket, message: WSMessage) {
+    if (ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify(message));
+    }
+  }
+
+  function sendError(ws: WebSocket, errorMessage: string) {
+    sendToClient(ws, {
+      type: 'error',
+      payload: { message: errorMessage },
+    });
+  }
+
+  function sendRoomsList(ws: WebSocket) {
+    const rooms = gameManager.getAllRooms();
+    sendToClient(ws, {
+      type: 'rooms_list',
+      payload: { rooms },
+    });
+  }
+
+  function broadcastRoomsList() {
+    const rooms = gameManager.getAllRooms();
+    const message: WSMessage = {
+      type: 'rooms_list',
+      payload: { rooms },
+    };
+
+    clients.forEach((client) => {
+      if (client.ws.readyState === WebSocket.OPEN && !client.playerId) {
+        client.ws.send(JSON.stringify(message));
+      }
+    });
+  }
+
+  function broadcastToRoom(roomId: string, message: WSMessage) {
+    const room = gameManager.getRoom(roomId);
+    if (!room) return;
+
+    const playerIds = new Set(room.players.map((p) => p.id));
+
+    clients.forEach((client) => {
+      if (client.playerId && playerIds.has(client.playerId) && client.ws.readyState === WebSocket.OPEN) {
+        client.ws.send(JSON.stringify(message));
+      }
+    });
+  }
 
   return httpServer;
 }
