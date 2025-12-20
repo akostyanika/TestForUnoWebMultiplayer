@@ -1,11 +1,18 @@
 import { GameRoom, Player, GameState, Card, CardColor, GameSettings, defaultGameSettings } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { UnoGameLogic } from "./game-logic";
+import { storage } from "./storage";
+
+interface PlayerGameStats {
+  cardsPlayed: number;
+  unoCalls: number;
+}
 
 export class GameManager {
   private rooms: Map<string, GameRoom> = new Map();
   private gameStates: Map<string, GameState> = new Map();
   private playerRooms: Map<string, string> = new Map();
+  private playerGameStats: Map<string, Map<string, PlayerGameStats>> = new Map();
 
   createRoom(roomName: string, hostName: string, settings?: Partial<GameSettings>): { room: GameRoom; playerId: string } {
     const roomId = randomUUID();
@@ -141,7 +148,51 @@ export class GameManager {
     this.gameStates.set(roomId, gameState);
     room.status = "playing";
 
+    const statsMap = new Map<string, PlayerGameStats>();
+    room.players.forEach(p => {
+      statsMap.set(p.id, { cardsPlayed: 0, unoCalls: 0 });
+    });
+    this.playerGameStats.set(roomId, statsMap);
+
     return gameState;
+  }
+
+  private incrementCardsPlayed(roomId: string, playerId: string): void {
+    const roomStats = this.playerGameStats.get(roomId);
+    if (roomStats) {
+      const stats = roomStats.get(playerId);
+      if (stats) {
+        stats.cardsPlayed++;
+      }
+    }
+  }
+
+  private incrementUnoCalls(roomId: string, playerId: string): void {
+    const roomStats = this.playerGameStats.get(roomId);
+    if (roomStats) {
+      const stats = roomStats.get(playerId);
+      if (stats) {
+        stats.unoCalls++;
+      }
+    }
+  }
+
+  private async recordGameStats(roomId: string, winnerId: string): Promise<void> {
+    const room = this.rooms.get(roomId);
+    const roomStats = this.playerGameStats.get(roomId);
+    if (!room || !roomStats) return;
+
+    for (const player of room.players) {
+      const stats = roomStats.get(player.id) || { cardsPlayed: 0, unoCalls: 0 };
+      const won = player.id === winnerId;
+      try {
+        await storage.recordGamePlayed(player.name, won, stats.cardsPlayed, stats.unoCalls);
+      } catch (error) {
+        console.error(`Failed to record stats for ${player.name}:`, error);
+      }
+    }
+
+    this.playerGameStats.delete(roomId);
   }
 
   playCard(playerId: string, cardId: string, chosenColor?: CardColor): GameState | null {
@@ -175,6 +226,7 @@ export class GameManager {
     const removedCard = UnoGameLogic.removeCardFromHand(currentPlayer, cardId);
     if (removedCard) {
       gameState.discardPile.push(removedCard);
+      this.incrementCardsPlayed(roomId, playerId);
       const action = UnoGameLogic.applyCardEffect(gameState, removedCard, chosenColor);
       gameState.lastAction = `${currentPlayer.name} played ${removedCard.value}. ${action}`;
 
@@ -185,6 +237,7 @@ export class GameManager {
         if (room) {
           room.status = "finished";
         }
+        this.recordGameStats(roomId, currentPlayer.id);
       }
     }
 
@@ -233,6 +286,7 @@ export class GameManager {
     if (player.cards.length === 1) {
       player.hasCalledUno = true;
       gameState.lastAction = `${player.name} called UNO!`;
+      this.incrementUnoCalls(roomId, playerId);
     }
 
     return gameState;

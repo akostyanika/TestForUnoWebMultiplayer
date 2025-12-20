@@ -3,6 +3,7 @@ import { createServer, type Server } from "http";
 import { WebSocketServer, WebSocket } from "ws";
 import { WSMessage, CardColor } from "@shared/schema";
 import { GameManager } from "./game-manager";
+import { storage } from "./storage";
 
 const gameManager = new GameManager();
 
@@ -14,6 +15,31 @@ interface ClientConnection {
 const clients: Map<WebSocket, ClientConnection> = new Map();
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  app.get("/api/leaderboard", async (req, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 20;
+      const leaderboard = await storage.getLeaderboard(limit);
+      res.json(leaderboard);
+    } catch (error) {
+      console.error("Error fetching leaderboard:", error);
+      res.status(500).json({ error: "Failed to fetch leaderboard" });
+    }
+  });
+
+  app.get("/api/stats/:playerName", async (req, res) => {
+    try {
+      const stats = await storage.getPlayerStats(req.params.playerName);
+      if (!stats) {
+        res.status(404).json({ error: "Player not found" });
+        return;
+      }
+      res.json(stats);
+    } catch (error) {
+      console.error("Error fetching player stats:", error);
+      res.status(500).json({ error: "Failed to fetch player stats" });
+    }
+  });
+
   const httpServer = createServer(app);
   
   const wss = new WebSocketServer({ server: httpServer, path: '/ws' });

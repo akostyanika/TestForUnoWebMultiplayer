@@ -1,4 +1,27 @@
 import { z } from "zod";
+import { pgTable, serial, varchar, integer, timestamp } from "drizzle-orm/pg-core";
+import { createInsertSchema } from "drizzle-zod";
+
+// Database Tables
+export const playerStats = pgTable("player_stats", {
+  id: serial("id").primaryKey(),
+  playerName: varchar("player_name", { length: 100 }).notNull().unique(),
+  gamesPlayed: integer("games_played").notNull().default(0),
+  gamesWon: integer("games_won").notNull().default(0),
+  totalCardsPlayed: integer("total_cards_played").notNull().default(0),
+  unoCallsMade: integer("uno_calls_made").notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertPlayerStatsSchema = createInsertSchema(playerStats).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertPlayerStats = z.infer<typeof insertPlayerStatsSchema>;
+export type PlayerStats = typeof playerStats.$inferSelect;
 
 // Card Types
 export type CardColor = "red" | "blue" | "green" | "yellow";

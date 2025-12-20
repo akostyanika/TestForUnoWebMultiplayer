@@ -16,7 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, RefreshCw, Gamepad2, Settings } from "lucide-react";
+import { Plus, RefreshCw, Gamepad2, Settings, Trophy } from "lucide-react";
 import { motion } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -251,6 +251,17 @@ export default function Lobby({ rooms, onCreateRoom, onJoinRoom, onRefresh }: Lo
           >
             <RefreshCw className="mr-2 h-5 w-5" />
             Refresh Rooms
+          </Button>
+
+          <Button
+            variant="outline"
+            size="lg"
+            onClick={() => setLocation("/leaderboard")}
+            className="font-semibold"
+            data-testid="button-leaderboard"
+          >
+            <Trophy className="mr-2 h-5 w-5" />
+            Leaderboard
           </Button>
         </motion.div>
 
