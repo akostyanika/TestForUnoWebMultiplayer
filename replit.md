@@ -40,15 +40,15 @@ Preferred communication style: Simple, everyday language.
 
 ### Data Storage
 
-**Storage Strategy**: In-memory only using JavaScript Maps and objects. No persistent database or external data store.
+**Storage Strategy**: Hybrid approach using in-memory storage for game state and PostgreSQL for persistent player statistics.
 
-**Game State**: All rooms, players, and game states stored in `GameManager` class properties. Player-to-room mappings tracked separately for quick lookups.
+**Game State**: All rooms, players, and game states stored in `GameManager` class properties using JavaScript Maps. Player-to-room mappings tracked separately for quick lookups. Game state is ephemeral and lost on server restart.
 
-**User Management**: Placeholder `MemStorage` class exists for user CRUD operations, but not currently integrated with the game flow. Players identified by UUID generated on room join.
+**Player Statistics**: PostgreSQL database (Neon) stores persistent player stats including games played, games won, cards played, and UNO calls. The `player_stats` table tracks historical performance for the leaderboard feature.
 
-**Data Models**: Zod schemas and TypeScript interfaces defined in `shared/schema.ts` for type safety across client and server. Includes Card, Player, GameRoom, and GameState types.
+**Data Models**: Zod schemas and TypeScript interfaces defined in `shared/schema.ts` for type safety. Includes Card, Player, GameRoom, GameState, GameSettings, PlayerStats, and ChatMessage types.
 
-**Rationale**: In-memory storage chosen for simplicity and low latency in a multiplayer game context. Acceptable for proof-of-concept and small-scale deployments where game persistence isn't required.
+**Database Access**: Drizzle ORM with Neon serverless driver. DatabaseStorage class in `server/storage.ts` handles all player statistics CRUD operations.
 
 ### External Dependencies
 
@@ -63,11 +63,11 @@ Preferred communication style: Simple, everyday language.
 - `date-fns` for date formatting
 - `nanoid` for unique ID generation
 
-**Database (Configured but Unused)**: 
-- Drizzle ORM configured with PostgreSQL dialect
-- Neon Database serverless driver included
-- Connection setup exists but no actual database interactions in current codebase
-- Schema file exists but contains only type definitions, no database tables
+**Database**: 
+- Drizzle ORM with PostgreSQL dialect for player statistics
+- Neon Database serverless driver with WebSocket support
+- `player_stats` table for leaderboard and player history
+- API endpoints: GET /api/leaderboard, GET /api/stats/:playerName
 
 **WebSocket**: Native `ws` library for WebSocket server implementation.
 
@@ -76,4 +76,11 @@ Preferred communication style: Simple, everyday language.
 - ESBuild for production bundling
 - TSX for TypeScript execution in development
 
-**Future Consideration**: The Drizzle/PostgreSQL setup suggests planned features for user accounts, game history, or persistent room state, but these are not currently implemented.
+### Recent Changes
+
+- Added GameSettings interface for configurable room options (max players, turn timer, house rules like stack draw cards, force play, jump in)
+- Implemented player statistics tracking with PostgreSQL database
+- Created leaderboard page showing top players ranked by wins
+- Added real-time chat system with ChatPanel component
+- Implemented sound effects using Web Audio API for game events
+- Added WebSocket reconnection logic with automatic room rejoin
