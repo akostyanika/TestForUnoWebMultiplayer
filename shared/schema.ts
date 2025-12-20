@@ -18,6 +18,23 @@ export interface Player {
   hasCalledUno: boolean;
 }
 
+// Game Settings
+export interface GameSettings {
+  maxPlayers: number;
+  turnTimeLimit: number | null;
+  stackDrawCards: boolean;
+  forcePlayDrawnCard: boolean;
+  jumpIn: boolean;
+}
+
+export const defaultGameSettings: GameSettings = {
+  maxPlayers: 4,
+  turnTimeLimit: null,
+  stackDrawCards: false,
+  forcePlayDrawnCard: false,
+  jumpIn: false,
+};
+
 // Game Room
 export interface GameRoom {
   id: string;
@@ -26,6 +43,7 @@ export interface GameRoom {
   maxPlayers: number;
   status: "waiting" | "playing" | "finished";
   hostId: string;
+  settings: GameSettings;
 }
 
 // Game State
@@ -88,10 +106,18 @@ export const joinRoomSchema = z.object({
   playerName: z.string(),
 });
 
+export const gameSettingsSchema = z.object({
+  maxPlayers: z.number().min(2).max(6).default(4),
+  turnTimeLimit: z.number().min(10).max(120).nullable().default(null),
+  stackDrawCards: z.boolean().default(false),
+  forcePlayDrawnCard: z.boolean().default(false),
+  jumpIn: z.boolean().default(false),
+});
+
 export const createRoomSchema = z.object({
   roomName: z.string(),
   playerName: z.string(),
-  maxPlayers: z.number().min(2).max(6).default(4),
+  settings: gameSettingsSchema.optional(),
 });
 
 export const chatMessageSchema = z.object({

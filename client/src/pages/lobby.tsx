@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
-import { GameRoom } from "@shared/schema";
+import { GameRoom, GameSettings, defaultGameSettings } from "@shared/schema";
 import { RoomCard } from "@/components/RoomCard";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,13 +14,16 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Plus, RefreshCw, Gamepad2 } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Plus, RefreshCw, Gamepad2, Settings } from "lucide-react";
 import { motion } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 interface LobbyProps {
   rooms: GameRoom[];
-  onCreateRoom: (roomName: string, playerName: string, maxPlayers: number) => void;
+  onCreateRoom: (roomName: string, playerName: string, settings: GameSettings) => void;
   onJoinRoom: (roomId: string, playerName: string) => void;
   onRefresh: () => void;
 }
@@ -33,7 +36,8 @@ export default function Lobby({ rooms, onCreateRoom, onJoinRoom, onRefresh }: Lo
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
   const [playerName, setPlayerName] = useState("");
   const [roomName, setRoomName] = useState("");
-  const [maxPlayers, setMaxPlayers] = useState(4);
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [settings, setSettings] = useState<GameSettings>({ ...defaultGameSettings });
 
   const handleCreateRoom = () => {
     if (!playerName.trim()) {
@@ -52,9 +56,10 @@ export default function Lobby({ rooms, onCreateRoom, onJoinRoom, onRefresh }: Lo
       });
       return;
     }
-    onCreateRoom(roomName, playerName, maxPlayers);
+    onCreateRoom(roomName, playerName, settings);
     setIsCreateDialogOpen(false);
     setRoomName("");
+    setSettings({ ...defaultGameSettings });
   };
 
   const handleJoinRoom = (roomId: string) => {
@@ -143,17 +148,91 @@ export default function Lobby({ rooms, onCreateRoom, onJoinRoom, onRefresh }: Lo
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="max-players">Maximum Players (2-6)</Label>
-                  <Input
-                    id="max-players"
-                    type="number"
-                    min="2"
-                    max="6"
-                    value={maxPlayers}
-                    onChange={(e) => setMaxPlayers(parseInt(e.target.value) || 4)}
-                    data-testid="input-max-players"
-                  />
+                  <Label htmlFor="max-players">Maximum Players</Label>
+                  <Select
+                    value={settings.maxPlayers.toString()}
+                    onValueChange={(v) => setSettings({ ...settings, maxPlayers: parseInt(v) })}
+                  >
+                    <SelectTrigger id="max-players" data-testid="select-max-players">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="2">2 Players</SelectItem>
+                      <SelectItem value="3">3 Players</SelectItem>
+                      <SelectItem value="4">4 Players</SelectItem>
+                      <SelectItem value="5">5 Players</SelectItem>
+                      <SelectItem value="6">6 Players</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
+
+                <Collapsible open={showAdvanced} onOpenChange={setShowAdvanced}>
+                  <CollapsibleTrigger asChild>
+                    <Button variant="ghost" size="sm" className="w-full justify-start" data-testid="button-advanced-settings">
+                      <Settings className="mr-2 h-4 w-4" />
+                      {showAdvanced ? "Hide" : "Show"} Advanced Settings
+                    </Button>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent className="space-y-4 pt-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="turn-timer">Turn Time Limit</Label>
+                      <Select
+                        value={settings.turnTimeLimit?.toString() || "none"}
+                        onValueChange={(v) => setSettings({ ...settings, turnTimeLimit: v === "none" ? null : parseInt(v) })}
+                      >
+                        <SelectTrigger id="turn-timer" data-testid="select-turn-timer">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">No Limit</SelectItem>
+                          <SelectItem value="15">15 seconds</SelectItem>
+                          <SelectItem value="30">30 seconds</SelectItem>
+                          <SelectItem value="60">60 seconds</SelectItem>
+                          <SelectItem value="120">2 minutes</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="flex items-center justify-between">
+                      <div className="space-y-0.5">
+                        <Label htmlFor="stack-draw">Stack Draw Cards</Label>
+                        <p className="text-xs text-muted-foreground">Allow +2/+4 stacking</p>
+                      </div>
+                      <Switch
+                        id="stack-draw"
+                        checked={settings.stackDrawCards}
+                        onCheckedChange={(v) => setSettings({ ...settings, stackDrawCards: v })}
+                        data-testid="switch-stack-draw"
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between">
+                      <div className="space-y-0.5">
+                        <Label htmlFor="force-play">Force Play Drawn Card</Label>
+                        <p className="text-xs text-muted-foreground">Must play card if drawn card is playable</p>
+                      </div>
+                      <Switch
+                        id="force-play"
+                        checked={settings.forcePlayDrawnCard}
+                        onCheckedChange={(v) => setSettings({ ...settings, forcePlayDrawnCard: v })}
+                        data-testid="switch-force-play"
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between">
+                      <div className="space-y-0.5">
+                        <Label htmlFor="jump-in">Jump In</Label>
+                        <p className="text-xs text-muted-foreground">Play identical card out of turn</p>
+                      </div>
+                      <Switch
+                        id="jump-in"
+                        checked={settings.jumpIn}
+                        onCheckedChange={(v) => setSettings({ ...settings, jumpIn: v })}
+                        data-testid="switch-jump-in"
+                      />
+                    </div>
+                  </CollapsibleContent>
+                </Collapsible>
               </div>
               <DialogFooter>
                 <Button onClick={handleCreateRoom} data-testid="button-confirm-create">

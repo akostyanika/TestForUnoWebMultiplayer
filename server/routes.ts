@@ -55,14 +55,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
         case 'create_room':
           {
-            const { roomName, playerName, maxPlayers } = message.payload;
+            const { roomName, playerName, settings } = message.payload;
             if (!roomName || !playerName) {
               throw new Error("Room name and player name are required");
             }
-            if (maxPlayers && (maxPlayers < 2 || maxPlayers > 6)) {
-              throw new Error("Max players must be between 2 and 6");
-            }
-            const { room, playerId } = gameManager.createRoom(roomName.trim(), playerName.trim(), maxPlayers || 4);
+            const { room, playerId } = gameManager.createRoom(roomName.trim(), playerName.trim(), settings);
             client.playerId = playerId;
             
             sendToClient(ws, {

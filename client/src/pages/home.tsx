@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useLocation } from "wouter";
-import { GameRoom, GameState, WSMessage, CardColor, ChatMessage } from "@shared/schema";
+import { GameRoom, GameState, WSMessage, CardColor, ChatMessage, GameSettings } from "@shared/schema";
 import Lobby from "./lobby";
 import Game from "./game";
 import { useToast } from "@/hooks/use-toast";
@@ -127,11 +127,11 @@ export default function Home() {
   sendMessageRef.current = sendMessage;
 
   const handleCreateRoom = useCallback(
-    (roomName: string, playerName: string, maxPlayers: number) => {
+    (roomName: string, playerName: string, settings: GameSettings) => {
       attemptedReconnectRef.current = false;
       sendMessage({
         type: "create_room",
-        payload: { roomName, playerName, maxPlayers },
+        payload: { roomName, playerName, settings },
       });
     },
     [sendMessage]

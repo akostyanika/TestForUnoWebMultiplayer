@@ -1,4 +1,4 @@
-import { GameRoom, Player, GameState, Card, CardColor } from "@shared/schema";
+import { GameRoom, Player, GameState, Card, CardColor, GameSettings, defaultGameSettings } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { UnoGameLogic } from "./game-logic";
 
@@ -7,7 +7,7 @@ export class GameManager {
   private gameStates: Map<string, GameState> = new Map();
   private playerRooms: Map<string, string> = new Map();
 
-  createRoom(roomName: string, hostName: string, maxPlayers: number): { room: GameRoom; playerId: string } {
+  createRoom(roomName: string, hostName: string, settings?: Partial<GameSettings>): { room: GameRoom; playerId: string } {
     const roomId = randomUUID();
     const playerId = randomUUID();
     const hostPlayer: Player = {
@@ -17,13 +17,19 @@ export class GameManager {
       hasCalledUno: false,
     };
 
+    const roomSettings: GameSettings = {
+      ...defaultGameSettings,
+      ...settings,
+    };
+
     const room: GameRoom = {
       id: roomId,
       name: roomName,
       players: [hostPlayer],
-      maxPlayers,
+      maxPlayers: roomSettings.maxPlayers,
       status: "waiting",
       hostId: playerId,
+      settings: roomSettings,
     };
 
     this.rooms.set(roomId, room);
