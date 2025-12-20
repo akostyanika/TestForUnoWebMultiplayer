@@ -65,7 +65,9 @@ export type WSMessageType =
   | "rooms_list"
   | "create_room"
   | "chat_message"
-  | "chat_update";
+  | "chat_update"
+  | "rejoin_room"
+  | "reconnected";
 
 export interface WSMessage {
   type: WSMessageType;

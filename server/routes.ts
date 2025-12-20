@@ -35,11 +35,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
     ws.on('close', () => {
       console.log('WebSocket disconnected');
-      const client = clients.get(ws);
-      if (client?.playerId) {
-        gameManager.leaveRoom(client.playerId);
-        broadcastRoomsList();
-      }
       clients.delete(ws);
     });
 
@@ -203,6 +198,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
                   payload: { chatMessage },
                 });
               }
+            }
+          }
+          break;
+
+        case 'rejoin_room':
+          {
+            const { roomId, playerId: rejoinPlayerId } = message.payload;
+            if (!roomId || !rejoinPlayerId) {
+              throw new Error("Room ID and player ID are required for rejoin");
+            }
+            
+            const result = gameManager.rejoinRoom(roomId, rejoinPlayerId);
+            if (result) {
+              client.playerId = rejoinPlayerId;
+              
+              sendToClient(ws, {
+                type: 'reconnected',
+                payload: { 
+                  room: result.room, 
+                  playerId: rejoinPlayerId,
+                  gameState: result.gameState
+                },
+              });
+            } else {
+              sendToClient(ws, {
+                type: 'error',
+                payload: { message: 'Session expired. Please join a new game.' },
+              });
             }
           }
           break;

@@ -86,6 +86,24 @@ export class GameManager {
     }
   }
 
+  rejoinRoom(roomId: string, playerId: string): { room: GameRoom; gameState: GameState | null } | null {
+    const room = this.rooms.get(roomId);
+    if (!room) return null;
+
+    const player = room.players.find(p => p.id === playerId);
+    if (!player) return null;
+
+    this.playerRooms.set(playerId, roomId);
+
+    const gameState = this.gameStates.get(roomId) || null;
+    
+    return { room, gameState };
+  }
+
+  isPlayerInRoom(playerId: string): string | null {
+    return this.playerRooms.get(playerId) || null;
+  }
+
   startGame(roomId: string): GameState | null {
     const room = this.rooms.get(roomId);
     if (!room || room.players.length < 2) return null;
