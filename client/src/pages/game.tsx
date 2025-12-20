@@ -1,9 +1,10 @@
 import { useState, useEffect, useCallback } from "react";
 import { useLocation } from "wouter";
-import { GameState, Card as UnoCardType, CardColor } from "@shared/schema";
+import { GameState, Card as UnoCardType, CardColor, ChatMessage } from "@shared/schema";
 import { GameTable } from "@/components/GameTable";
 import { ColorPickerDialog } from "@/components/ColorPickerDialog";
 import { WinnerDialog } from "@/components/WinnerDialog";
+import { ChatPanel } from "@/components/ChatPanel";
 import { Button } from "@/components/ui/button";
 import { LogOut } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
@@ -16,6 +17,8 @@ interface GameProps {
   onCallUno: () => void;
   onChooseColor: (color: CardColor) => void;
   onLeaveRoom: () => void;
+  chatMessages: ChatMessage[];
+  onSendChatMessage: (message: string) => void;
 }
 
 export default function Game({
@@ -26,6 +29,8 @@ export default function Game({
   onCallUno,
   onChooseColor,
   onLeaveRoom,
+  chatMessages,
+  onSendChatMessage,
 }: GameProps) {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
@@ -149,6 +154,13 @@ export default function Game({
         winnerName={winner?.name || "Unknown"}
         isWinner={gameState.winner === currentPlayerId}
         onBackToLobby={handleBackToLobby}
+      />
+
+      {/* Chat Panel */}
+      <ChatPanel
+        messages={chatMessages}
+        currentPlayerId={currentPlayerId}
+        onSendMessage={onSendChatMessage}
       />
     </div>
   );

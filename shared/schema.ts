@@ -41,6 +41,15 @@ export interface GameState {
   lastAction: string | null;
 }
 
+// Chat Message
+export interface ChatMessage {
+  id: string;
+  playerId: string;
+  playerName: string;
+  message: string;
+  timestamp: number;
+}
+
 // WebSocket Message Types
 export type WSMessageType =
   | "join_room"
@@ -54,7 +63,9 @@ export type WSMessageType =
   | "game_update"
   | "error"
   | "rooms_list"
-  | "create_room";
+  | "create_room"
+  | "chat_message"
+  | "chat_update";
 
 export interface WSMessage {
   type: WSMessageType;
@@ -81,7 +92,12 @@ export const createRoomSchema = z.object({
   maxPlayers: z.number().min(2).max(6).default(4),
 });
 
+export const chatMessageSchema = z.object({
+  message: z.string().min(1).max(200),
+});
+
 export type PlayCard = z.infer<typeof playCardSchema>;
 export type ChooseColor = z.infer<typeof chooseColorSchema>;
 export type JoinRoom = z.infer<typeof joinRoomSchema>;
 export type CreateRoom = z.infer<typeof createRoomSchema>;
+export type ChatMessageInput = z.infer<typeof chatMessageSchema>;

@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { useLocation } from "wouter";
-import { GameRoom, GameState, WSMessage, CardColor } from "@shared/schema";
+import { GameRoom, GameState, WSMessage, CardColor, ChatMessage } from "@shared/schema";
 import Lobby from "./lobby";
 import Game from "./game";
 import { useToast } from "@/hooks/use-toast";
@@ -14,6 +14,7 @@ export default function Home() {
   const [gameState, setGameState] = useState<GameState | null>(null);
   const [playerId, setPlayerId] = useState<string>("");
   const [isConnected, setIsConnected] = useState(false);
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
 
   // Initialize WebSocket connection
   useEffect(() => {
@@ -84,6 +85,12 @@ export default function Home() {
           description: message.payload.message,
         });
         break;
+
+      case "chat_update":
+        if (message.payload.chatMessage) {
+          setChatMessages((prev) => [...prev.slice(-99), message.payload.chatMessage]);
+        }
+        break;
     }
   }, [toast]);
 
@@ -119,7 +126,18 @@ export default function Home() {
     [sendMessage]
   );
 
+  const handleSendChatMessage = useCallback(
+    (message: string) => {
+      sendMessage({
+        type: "chat_message",
+        payload: { message },
+      });
+    },
+    [sendMessage]
+  );
+
   const handleLeaveRoom = useCallback(() => {
+    setChatMessages([]);
     sendMessage({
       type: "leave_room",
     });
@@ -200,6 +218,8 @@ export default function Home() {
         onCallUno={handleCallUno}
         onChooseColor={handleChooseColor}
         onLeaveRoom={handleLeaveRoom}
+        chatMessages={chatMessages}
+        onSendChatMessage={handleSendChatMessage}
       />
     );
   }

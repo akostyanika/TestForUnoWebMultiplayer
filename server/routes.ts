@@ -184,6 +184,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
           // Color is now sent with play_card message, no need to handle separately
           break;
 
+        case 'chat_message':
+          if (client.playerId) {
+            const room = gameManager.getRoomByPlayerId(client.playerId);
+            if (room) {
+              const player = room.players.find(p => p.id === client.playerId);
+              if (player && message.payload?.message) {
+                const chatMessage = {
+                  id: `chat_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+                  playerId: client.playerId,
+                  playerName: player.name,
+                  message: message.payload.message.slice(0, 200),
+                  timestamp: Date.now(),
+                };
+                
+                broadcastToRoom(room.id, {
+                  type: 'chat_update',
+                  payload: { chatMessage },
+                });
+              }
+            }
+          }
+          break;
+
         default:
           sendError(ws, 'Unknown message type');
       }
