@@ -6,8 +6,9 @@ import { ColorPickerDialog } from "@/components/ColorPickerDialog";
 import { WinnerDialog } from "@/components/WinnerDialog";
 import { ChatPanel } from "@/components/ChatPanel";
 import { Button } from "@/components/ui/button";
-import { LogOut } from "lucide-react";
+import { LogOut, Volume2, VolumeX } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useGameSounds, useSoundEffects } from "@/hooks/use-game-sounds";
 
 interface GameProps {
   gameState: GameState;
@@ -37,6 +38,9 @@ export default function Game({
   const [showColorPicker, setShowColorPicker] = useState(false);
   const [pendingWildCard, setPendingWildCard] = useState<UnoCardType | null>(null);
   const [playableCards, setPlayableCards] = useState<Set<string>>(new Set());
+  const { enabled: soundEnabled, toggleSound, play } = useGameSounds();
+  
+  useSoundEffects(gameState, currentPlayerId);
 
   const currentPlayer = gameState.players.find((p) => p.id === currentPlayerId);
   const isMyTurn = gameState.players[gameState.currentPlayerIndex]?.id === currentPlayerId;
@@ -121,17 +125,30 @@ export default function Game({
 
   return (
     <div className="relative">
-      {/* Leave Button */}
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={handleLeaveGame}
-        className="absolute top-4 left-4 z-50"
-        data-testid="button-leave-game"
-      >
-        <LogOut className="mr-2 h-4 w-4" />
-        Leave Game
-      </Button>
+      {/* Top Controls */}
+      <div className="absolute top-4 left-4 z-50 flex gap-2">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={handleLeaveGame}
+          data-testid="button-leave-game"
+        >
+          <LogOut className="mr-2 h-4 w-4" />
+          Leave Game
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={toggleSound}
+          data-testid="button-toggle-sound"
+        >
+          {soundEnabled ? (
+            <Volume2 className="h-4 w-4" />
+          ) : (
+            <VolumeX className="h-4 w-4" />
+          )}
+        </Button>
+      </div>
 
       {/* Game Table */}
       <GameTable
