@@ -1,11 +1,12 @@
-import { useState, useEffect, useCallback, useRef } from "react";
-import { useLocation } from "wouter";
+import { useState, useCallback, useRef } from "react";
 import { GameRoom, GameState, WSMessage, CardColor, ChatMessage, GameSettings } from "@shared/schema";
 import Lobby from "./lobby";
 import Game from "./game";
 import { useToast } from "@/hooks/use-toast";
 import { useWebSocket } from "@/hooks/use-websocket";
-import { Loader2 } from "lucide-react";
+import { Loader2, Crown, Users, Play, LogOut, Copy } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { motion } from "framer-motion";
 
 const SESSION_KEY = "uno_session";
 
@@ -209,6 +210,10 @@ export default function Home() {
     [sendMessage, pendingWildCardId]
   );
 
+  const handleStartGame = useCallback(() => {
+    sendMessage({ type: "start_game" });
+  }, [sendMessage]);
+
   const handleRefreshRooms = useCallback(() => {
     sendMessage({ type: "rooms_list" });
   }, [sendMessage]);
@@ -242,6 +247,101 @@ export default function Home() {
         chatMessages={chatMessages}
         onSendChatMessage={handleSendChatMessage}
       />
+    );
+  }
+
+  if (currentRoom && !gameState) {
+    const isHost = currentRoom.hostId === playerId;
+    const canStart = currentRoom.players.length >= 2;
+
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-background via-muted/30 to-background flex items-center justify-center p-4">
+        <motion.div
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ opacity: 1, scale: 1 }}
+          className="w-full max-w-md"
+        >
+          <div className="bg-card border rounded-md p-8 space-y-6 shadow-sm">
+            <div className="text-center">
+              <h1 className="text-2xl font-bold mb-1" data-testid="text-room-name">{currentRoom.name}</h1>
+              <p className="text-muted-foreground text-sm">Waiting for players to join...</p>
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+                <Users className="h-4 w-4" />
+                <span data-testid="text-player-count">
+                  {currentRoom.players.length} / {currentRoom.maxPlayers} players
+                </span>
+              </div>
+              <div className="space-y-2">
+                {currentRoom.players.map((player) => (
+                  <div
+                    key={player.id}
+                    className="flex items-center gap-3 px-3 py-2 rounded-md bg-muted"
+                    data-testid={`item-player-${player.id}`}
+                  >
+                    {player.id === currentRoom.hostId && (
+                      <Crown className="h-4 w-4 text-yellow-500 shrink-0" />
+                    )}
+                    {player.id !== currentRoom.hostId && (
+                      <div className="h-4 w-4 shrink-0" />
+                    )}
+                    <span className="font-medium text-sm flex-1" data-testid={`text-waiting-player-name-${player.id}`}>
+                      {player.name}
+                    </span>
+                    {player.id === playerId && (
+                      <span className="text-xs text-muted-foreground">(you)</span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <Copy className="h-3 w-3" />
+                <span>Room ID: <span className="font-mono">{currentRoom.id.slice(0, 8)}...</span></span>
+              </div>
+            </div>
+
+            {isHost && (
+              <div className="space-y-2">
+                <Button
+                  className="w-full"
+                  onClick={handleStartGame}
+                  disabled={!canStart}
+                  data-testid="button-start-game"
+                >
+                  <Play className="mr-2 h-4 w-4" />
+                  {canStart ? "Start Game" : `Need ${2 - currentRoom.players.length} more player${2 - currentRoom.players.length !== 1 ? "s" : ""}`}
+                </Button>
+                {!canStart && (
+                  <p className="text-xs text-center text-muted-foreground">
+                    Share the room with a friend to start
+                  </p>
+                )}
+              </div>
+            )}
+
+            {!isHost && (
+              <p className="text-sm text-center text-muted-foreground">
+                Waiting for the host to start the game...
+              </p>
+            )}
+
+            <Button
+              variant="outline"
+              className="w-full"
+              onClick={handleLeaveRoom}
+              data-testid="button-leave-waiting-room"
+            >
+              <LogOut className="mr-2 h-4 w-4" />
+              Leave Room
+            </Button>
+          </div>
+        </motion.div>
+      </div>
     );
   }
 

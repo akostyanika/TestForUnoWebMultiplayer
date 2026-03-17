@@ -198,6 +198,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
           break;
 
+        case 'start_game':
+          if (client.playerId) {
+            const room = gameManager.getRoomByPlayerId(client.playerId);
+            if (!room) throw new Error("Room not found");
+            if (room.hostId !== client.playerId) throw new Error("Only the host can start the game");
+            if (room.players.length < 2) throw new Error("Need at least 2 players to start");
+            const gameState = gameManager.startGame(room.id);
+            if (gameState) {
+              broadcastToRoom(room.id, {
+                type: 'game_update',
+                payload: { gameState },
+              });
+              broadcastRoomsList();
+            }
+          }
+          break;
+
         case 'choose_color':
           // Color is now sent with play_card message, no need to handle separately
           break;

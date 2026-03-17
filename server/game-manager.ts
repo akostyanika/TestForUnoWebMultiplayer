@@ -68,10 +68,6 @@ export class GameManager {
     room.players.push(player);
     this.playerRooms.set(playerId, roomId);
 
-    if (room.players.length >= 2) {
-      this.startGame(roomId);
-    }
-
     return { room, playerId };
   }
 
