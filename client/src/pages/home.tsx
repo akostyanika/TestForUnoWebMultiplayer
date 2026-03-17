@@ -32,7 +32,6 @@ function clearSession() {
 }
 
 export default function Home() {
-  const [, setLocation] = useLocation();
   const { toast } = useToast();
   const [rooms, setRooms] = useState<GameRoom[]>([]);
   const [currentRoom, setCurrentRoom] = useState<GameRoom | null>(null);
